@@ -1,0 +1,49 @@
+// =============================================================================
+// tsconfig.json — Configuration TypeScript
+// -----------------------------------------------------------------------------
+// Playwright transpile lui-même les fichiers .ts au lancement des tests : il
+// n'utilise PAS ce fichier pour compiler, et il ne vérifie PAS les types.
+// Ce fichier sert donc à deux choses :
+//   1. guider l'éditeur (autocomplétion, erreurs en rouge dans VS Code) ;
+//   2. permettre `npm run typecheck` (tsc --noEmit) pour attraper les erreurs
+//      de typage AVANT de lancer les tests.
+// Playwright lit quand même la section "paths" pour résoudre les alias.
+// (Ce fichier accepte les commentaires : c'est du JSONC, pas du JSON strict.)
+// =============================================================================
+{
+  "compilerOptions": {
+    // Version de JavaScript visée. ES2022 est supporté nativement par Node 22.
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"], // DOM : utile pour typer le code exécuté dans le navigateur (page.evaluate)
+
+    // Résolution des imports "à la bundler" : imports sans extension autorisés.
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+
+    // Types globaux chargés explicitement (process.env, etc.).
+    "types": ["node"],
+
+    // --- Rigueur du typage : on active tout ce qui aide à éviter les bugs ---
+    "strict": true, // null-checks, any implicite interdit, etc.
+    "noUnusedLocals": true, // signale les variables / imports inutilisés
+    "noUnusedParameters": true, // signale les paramètres inutilisés
+    "noImplicitOverride": true, // oblige à écrire `override` quand une classe fille redéfinit une méthode
+    "forceConsistentCasingInFileNames": true, // évite les soucis de casse Windows vs Linux (CI)
+
+    // On ne produit aucun fichier .js : tsc ne sert qu'à vérifier les types.
+    "noEmit": true,
+    "skipLibCheck": true, // ne vérifie pas les .d.ts des dépendances (plus rapide)
+
+    // --- Alias d'import ---
+    // Permet d'écrire `import { LoginPage } from '@pages/LoginPage'`
+    // au lieu de `import { LoginPage } from '../../pages/LoginPage'`.
+    // Les chemins sont relatifs à ce fichier tsconfig.json.
+    "paths": {
+      "@pages/*": ["./pages/*"],
+      "@fixtures": ["./fixtures/index.ts"],
+      "@data/*": ["./test-data/*"]
+    }
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules", "playwright-report", "test-results"]
+}

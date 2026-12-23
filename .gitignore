@@ -1,0 +1,31 @@
+# =============================================================================
+# .gitignore — Fichiers et dossiers que git ne doit jamais versionner
+# -----------------------------------------------------------------------------
+# Attention : dans ce fichier, un commentaire doit être SUR SA PROPRE LIGNE
+# (un "#" en fin de ligne serait lu comme faisant partie du motif).
+# =============================================================================
+
+# Dépendances npm : se réinstallent avec `npm install` (ou `npm ci`)
+node_modules/
+
+# --- Sorties générées par Playwright à chaque run ---
+# Artefacts des tests en échec (traces, screenshots, vidéos)
+/test-results/
+# Rapport HTML (`npm run report`)
+/playwright-report/
+# Rapport intermédiaire utilisé pour fusionner des runs (sharding)
+/blob-report/
+# Cache des tests de composants
+/playwright/.cache/
+
+# États d'authentification sauvegardés (storageState) : ils contiennent des
+# cookies de session, on ne les versionne jamais. Voir l'étape bonus du README.
+/playwright/.auth/
+
+# Variables d'environnement locales, si tu ajoutes dotenv plus tard
+.env
+
+# Fichiers système / éditeur
+.DS_Store
+Thumbs.db
+.idea/
