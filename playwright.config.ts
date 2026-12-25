@@ -76,6 +76,16 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
+
+    // Options de lancement du navigateur.
+    // `slowMo` ajoute une pause (en ms) avant chaque action : utile pour
+    // SUIVRE À L'ŒIL un test en mode visible. Désactivé par défaut (0).
+    // Pour l'activer le temps d'une session PowerShell :
+    //   $env:SLOWMO=800; npm run test:headed
+    // et pour le désactiver ensuite : Remove-Item Env:SLOWMO
+    launchOptions: {
+      slowMo: Number(process.env.SLOWMO) || 0,
+    },
   },
 
   // Un "project" = une configuration d'exécution (souvent un navigateur).

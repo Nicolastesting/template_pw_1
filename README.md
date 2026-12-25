@@ -18,8 +18,9 @@ L'application testée est [SauceDemo](https://www.saucedemo.com), un site e-comm
 5. [Bonnes pratiques intégrées](#bonnes-pratiques-intégrées)
 6. [Feuille de route : migrer vers le POM](#feuille-de-route--migrer-vers-le-pom)
 7. [Anatomie d'un Page Object](#anatomie-dun-page-object)
-8. [Déboguer un test](#déboguer-un-test)
-9. [Ressources](#ressources)
+8. [Suite multi-utilisateurs](#suite-multi-utilisateurs)
+9. [Déboguer un test](#déboguer-un-test)
+10. [Ressources](#ressources)
 
 ---
 
@@ -50,6 +51,8 @@ npm test
 
 ## Commandes
 
+> 📋 **Aide-mémoire complet : [COMMANDES.md](COMMANDES.md).** Toutes les commandes utiles, classées par situation (lancer, relancer, déboguer, écrire, Git...), avec des recettes pour les enchaînements courants.
+
 Les scripts sont définis dans `package.json` (le JSON n'acceptant pas de commentaires, ils sont documentés ici).
 
 | Commande               | Ce qu'elle fait                                                                     |
@@ -59,6 +62,7 @@ Les scripts sont définis dans `package.json` (le JSON n'acceptant pas de commen
 | `npm run test:ui`      | Ouvre le **mode UI** : liste des tests, exécution pas à pas, time-travel. Idéal pour apprendre. |
 | `npm run test:debug`   | Lance les tests avec l'inspecteur Playwright (exécution action par action).         |
 | `npm run test:smoke`   | Lance uniquement les tests tagués `@smoke` (les parcours critiques).                |
+| `npm run test:multi`   | Lance la [suite multi-utilisateurs](#suite-multi-utilisateurs), navigateur visible (deux fenêtres). |
 | `npm run report`       | Ouvre le rapport HTML du dernier run.                                               |
 | `npm run codegen`      | Ouvre SauceDemo et **génère le code** des actions que tu fais à la souris.          |
 | `npm run typecheck`    | Vérifie les types TypeScript (Playwright ne le fait pas lui-même).                  |
@@ -85,7 +89,10 @@ La première lance un seul fichier, la seconde les tests dont le titre contient 
 │   ├── auth/login.spec.ts        #   connexion, erreurs de connexion, déconnexion
 │   ├── inventory/inventory.spec.ts  # catalogue : liste, tris, ajout au panier, fiche produit
 │   ├── cart/cart.spec.ts         #   panier : contenu, suppression, retour au catalogue
-│   └── checkout/checkout.spec.ts #   tunnel de commande complet, calcul du total, validation
+│   ├── checkout/checkout.spec.ts #   tunnel de commande complet, calcul du total, validation
+│   └── multi-user/               #   deux utilisateurs connectés en même temps, en alternance
+│       ├── simple-two-users.spec.ts  # version minimale, pour comprendre
+│       └── two-users.spec.ts         # version complète
 │
 ├── pages/                        # LES PAGE OBJECTS : "où" sont les éléments, "comment" agir
 │   ├── BasePage.ts               #   classe mère commune (déjà complète)
@@ -106,13 +113,31 @@ La première lance un seul fichier, la seconde les tests dont le titre contient 
 │   ├── products.ts
 │   └── customers.ts
 │
+├── COMMANDES.md                  # aide-mémoire des commandes
 ├── playwright.config.ts          # configuration Playwright (navigateurs, timeouts, rapports...)
 ├── tsconfig.json                 # configuration TypeScript (+ alias d'import @pages, @data, @fixtures)
 ├── package.json                  # dépendances et scripts npm
 └── .gitignore                    # fichiers exclus de git (node_modules, rapports...)
 ```
 
-Dossiers générés à chaque run (ignorés par git) :
+### Un README par dossier
+
+Chaque dossier contient un `README.md` qui explique son rôle, illustre son contenu avec des schémas et des exemples, et montre sa place dans l'architecture POM :
+
+| Dossier | Son rôle dans l'architecture |
+| --- | --- |
+| [`tests/`](tests/README.md) | le **quoi** : scénarios et vérifications |
+| ├ [`tests/auth/`](tests/auth/README.md) | connexion et déconnexion, migre vers `LoginPage` + `HeaderComponent` |
+| ├ [`tests/inventory/`](tests/inventory/README.md) | catalogue, migre vers `InventoryPage` |
+| ├ [`tests/cart/`](tests/cart/README.md) | panier, migre vers `CartPage` |
+| ├ [`tests/checkout/`](tests/checkout/README.md) | tunnel de commande, migre vers les 3 pages du checkout |
+| └ [`tests/multi-user/`](tests/multi-user/README.md) | deux utilisateurs simultanés : l'exception à l'architecture |
+| [`fixtures/`](fixtures/README.md) | le **lien** : fabrique les Page Objects et les fournit aux tests |
+| [`pages/`](pages/README.md) | le **comment** : un Page Object par écran |
+| └ [`pages/components/`](pages/components/README.md) | les blocs présents sur plusieurs écrans |
+| [`test-data/`](test-data/README.md) | les **données** : comptes, produits, informations client |
+
+Dossiers générés à chaque run (ignorés par git, sans README) :
 
 - `test-results/` : traces, captures et vidéos des tests en échec ;
 - `playwright-report/` : rapport HTML.
@@ -219,6 +244,13 @@ Chaque étape correspond à un fichier de `pages/` (le commentaire en tête du f
 - **À migrer :** `tests/checkout/checkout.spec.ts`
 - **Tu apprends :** passer un objet de données à une action (`fillInformation(DEFAULT_CUSTOMER)`), encapsuler une logique de lecture dans la page (`getAmounts()`).
 
+### Étape 6 : la suite multi-utilisateurs
+
+- **Prérequis :** étapes 1 à 5 terminées (tous les Page Objects existent).
+- **À migrer :** `tests/multi-user/two-users.spec.ts`
+- **Tu apprends :** les fixtures `loginPage`, `inventoryPage`... sont liées à la fenêtre par défaut (`page`), elles ne servent donc pas ici. On crée les Page Objects soi-même, une fois par fenêtre, dans le `beforeAll` : `aliceLogin = new LoginPage(alicePage)`, `bobLogin = new LoginPage(bobPage)`.
+- **Bonus :** regroupe les Page Objects de chaque utilisateur dans un objet, pour écrire `alice.inventory.addToCart(...)` ou `bob.header.logout()`.
+
 ### Bonus
 
 - **A. `ProductDetailsPage` en autonomie.** Le test « ouvre la fiche détaillée d'un produit » utilise une page qui n'a pas de squelette. Crée le fichier, la classe et la fixture toi-même, sans aide.
@@ -295,6 +327,98 @@ test('trouve un article', async ({ searchPage }) => {
 
 ---
 
+## Suite multi-utilisateurs
+
+**Fichier :** `tests/multi-user/two-users.spec.ts` (tag `@multi-user`)
+
+> 💡 Pour démarrer plus simplement : `tests/multi-user/simple-two-users.spec.ts` est une version minimale en deux briques, tout dans un seul fichier. Voir le [README du dossier](tests/multi-user/README.md).
+
+```powershell
+npm run test:multi
+```
+
+Deux fenêtres restent ouvertes pendant toute la suite, chacune connectée avec un compte différent. Les tests s'enchaînent en alternant d'une fenêtre à l'autre, et chaque test reprend la fenêtre là où le précédent l'a laissée.
+
+### Déroulé
+
+```
+              Fenêtre d'Alice (standard_user)       Fenêtre de Bob (performance_glitch_user)
+              ───────────────────────────────       ────────────────────────────────────────
+beforeAll     contexte Alice créé                   contexte Bob créé
+test 1        se connecte
+test 2        (reste connectée, vérifié)            se connecte
+test 3        ajoute le sac à dos   → panier : 1
+test 4                                              panier vide ? oui → ajoute 2 produits → panier : 2
+test 5        panier toujours à 1, ouvre le panier
+test 6                                              ouvre son panier, retire un produit → panier : 1
+test 7        passe commande
+test 8                                              se déconnecte
+test 9        toujours connectée (même après reload)
+afterAll      contexte fermé                        contexte fermé
+```
+
+### Les 3 briques
+
+| Brique | Rôle | Dans le code |
+| --- | --- | --- |
+| **Deux `BrowserContext`** | Un contexte = une session isolée (cookies, stockage), comme une fenêtre de navigation privée. Deux contextes = deux logins simultanés sans conflit, dans un seul Chromium. | `browser.newContext()` × 2 |
+| **`beforeAll` / `afterAll`** | Les fenêtres sont créées une seule fois et partagées par tous les tests, au lieu de la fixture `page` qui est recréée à chaque test. | variables `let alicePage`, `let bobPage` |
+| **Mode `serial`** | Un seul worker, ordre du fichier respecté, les tests suivants sont sautés si l'un échoue, et tout le groupe est rejoué en cas de retry. | `test.describe.configure({ mode: 'serial' })` |
+
+> ⚖️ **Compromis :** ces tests ne sont plus indépendants. Le test 5 n'a de sens que si les tests 1 à 4 sont passés, et on ne peut pas lancer un test seul au milieu de la série. Réserve ce mode aux scénarios qui en ont vraiment besoin.
+
+### Adapter à un autre projet
+
+1. **Les comptes :** remplace Alice et Bob par tes rôles (ex. `ADMIN` / `CLIENT`) dans `test-data/users.ts`.
+2. **La visibilité croisée :** sur SauceDemo, les deux sessions ne partagent rien. On vérifie donc que l'action de l'un n'a **aucun effet** chez l'autre. Sur une appli où les utilisateurs interagissent (chat, validation, ticket...), tu vérifieras en plus que l'action de A est **visible** chez B :
+   - mise à jour en temps réel : une assertion web-first sur la page de B suffit, elle attend que l'élément apparaisse (`await expect(bobPage.getByText('Nouveau message')).toBeVisible()`) ;
+   - sans temps réel : `await bobPage.reload()` avant l'assertion.
+3. **Une connexion lente :** chaque contexte peut démarrer déjà connecté grâce à une session sauvegardée : `browser.newContext({ storageState: 'playwright/.auth/admin.json' })` (voir bonus B).
+
+### Variantes
+
+**Un seul test découpé en étapes.** Plus robuste (le test est isolé et peut être relancé seul), mais tout le scénario tient dans un seul test :
+
+```ts
+test('Alice et Bob en parallèle', async ({ browser }) => {
+  const aliceContext = await browser.newContext();
+  const bobContext = await browser.newContext();
+  const alicePage = await aliceContext.newPage();
+  const bobPage = await bobContext.newPage();
+
+  await test.step('[Alice] se connecte', async () => { /* ... */ });
+  await test.step('[Bob] se connecte', async () => { /* ... */ });
+  // ... les mêmes étapes que les tests de la version serial
+
+  await aliceContext.close();
+  await bobContext.close();
+});
+```
+
+**Deux vrais navigateurs distincts** (ex. Chrome pour l'un, Firefox pour l'autre). Utile seulement si tu dois tester deux moteurs différents dans le même scénario, car deux contextes suffisent pour deux logins :
+
+```ts
+import { chromium, firefox, type Browser } from '@playwright/test';
+
+let aliceBrowser: Browser;
+let bobBrowser: Browser;
+
+test.beforeAll(async () => {
+  aliceBrowser = await chromium.launch();
+  bobBrowser = await firefox.launch(); // `npx playwright install firefox` avant
+  // alicePage = await aliceBrowser.newPage(); ...
+});
+
+test.afterAll(async () => {
+  await aliceBrowser?.close();
+  await bobBrowser?.close();
+});
+```
+
+Les navigateurs lancés à la main n'héritent pas forcément des options de la config (mode visible, `baseURL`...) : passe-les explicitement, ex. `chromium.launch({ headless: false })`.
+
+---
+
 ## Déboguer un test
 
 1. **Lire le message d'erreur** dans le terminal : il indique le locator attendu et la ligne en cause.
@@ -302,6 +426,17 @@ test('trouve un article', async ({ searchPage }) => {
 3. **Rejouer en mode UI** (`npm run test:ui`) : exécution pas à pas avec « time-travel » sur chaque étape.
 4. **Inspecteur** (`npm run test:debug`) : le test s'arrête avant chaque action. On peut aussi ajouter `await page.pause();` dans un test pour l'arrêter à un endroit précis (à retirer ensuite !).
 5. **Trouver un bon locator** : `npm run codegen`, ou le bouton « Pick locator » du mode UI.
+6. **Regarder au ralenti** : la variable d'environnement `SLOWMO` ajoute une pause (en ms) avant chaque action (voir `launchOptions` dans `playwright.config.ts`).
+
+```powershell
+$env:SLOWMO=800; npm run test:headed
+```
+
+```powershell
+Remove-Item Env:SLOWMO
+```
+
+La première commande active le ralenti pour la session PowerShell en cours et lance les tests, la seconde le désactive.
 
 ---
 
@@ -313,3 +448,5 @@ test('trouve un article', async ({ searchPage }) => {
 - [Page Object Models](https://playwright.dev/docs/pom)
 - [Fixtures](https://playwright.dev/docs/test-fixtures)
 - [Trace Viewer](https://playwright.dev/docs/trace-viewer)
+- [Isolation et contextes multiples](https://playwright.dev/docs/browser-contexts)
+- [Mode serial](https://playwright.dev/docs/test-retries#serial-mode)
